@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>RestoMenu Live | Conexión Multi-Cliente</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: system-ui, 'Segoe UI', sans-serif; }
+        body { background: #f5f3ef; min-height: 100vh; padding: 20px; }
+        .container { max-width: 1400px; margin: 0 auto; }
+        .screen { background: white; border-radius: 2rem; box-shadow: 0 25px 45px -12px rgba(0,0,0,0.25); overflow: hidden; }
+        .header { background: #1a2a2f; color: white; padding: 1.5rem 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
+        .badge { background: #e07a5f; padding: 0.4rem 1.2rem; border-radius: 40px; font-size: 0.8rem; font-weight: 600; }
+        button { background: #2c4c3b; border: none; color: white; padding: 0.7rem 1.5rem; border-radius: 40px; font-weight: 600; cursor: pointer; transition: 0.2s; }
+        button:hover { background: #1f3629; transform: translateY(-2px); }
+        .btn-danger { background: #bc4742; }
+        .btn-outline { background: transparent; border: 2px solid #2c4c3b; color: #2c4c3b; }
+        .form-card { background: #fefcf8; margin: 1.5rem; padding: 1.8rem; border-radius: 1.5rem; border: 1px solid #ede5d6; }
+        input, textarea { width: 100%; padding: 12px 15px; margin: 8px 0 18px; border: 1.5px solid #e2dacf; border-radius: 1rem; }
+        .products-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1.8rem; padding: 1.8rem; }
+        .product-card { background: white; border-radius: 1.5rem; overflow: hidden; box-shadow: 0 8px 20px rgba(0,0,0,0.08); border: 1px solid #efe6db; transition: 0.3s; }
+        .product-card:hover { transform: translateY(-6px); }
+        .product-img { width: 100%; height: 210px; object-fit: cover; cursor: pointer; }
+        .video-placeholder { width: 100%; height: 210px; background: linear-gradient(135deg, #1a2a2f, #2c4c3b); display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; color: white; gap: 10px; }
+        .video-placeholder span:first-child { font-size: 3rem; }
+        .product-info { padding: 1.2rem; }
+        .product-title { font-size: 1.3rem; font-weight: 700; color: #1e2f32; }
+        .product-price { color: #e07a5f; font-weight: 800; font-size: 1.3rem; margin: 8px 0; }
+        .product-desc { color: #5f6c6f; font-size: 0.85rem; }
+        .admin-actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+        .admin-actions button { padding: 0.4rem 1rem; font-size: 0.8rem; }
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.92); display: flex; align-items: center; justify-content: center; z-index: 2000; cursor: pointer; }
+        .modal-box { background: white; border-radius: 2rem; padding: 2rem; text-align: center; max-width: 90vw; }
+        .login-container { background: white; padding: 2.5rem; border-radius: 2rem; max-width: 420px; margin: 12vh auto; text-align: center; box-shadow: 0 25px 40px rgba(0,0,0,0.2); }
+        footer { text-align: center; margin: 2rem; color: #7a7368; font-size: 0.8rem; }
+        .info-card { background: #e8f0fe; border-left: 4px solid #2c4c3b; padding: 1.2rem; margin: 1rem 1.5rem; border-radius: 1rem; }
+        .ip-badge { font-family: monospace; font-size: 1.3rem; background: #1a2a2f; color: #7ee081; padding: 0.5rem 1rem; border-radius: 0.5rem; display: inline-block; margin: 0.5rem 0; letter-spacing: 1px; }
+        .qr-large { width: 200px; height: 200px; margin: 1rem auto; }
+        @media (max-width: 700px) { .header { flex-direction: column; text-align: center; } .products-grid { padding: 1rem; } }
+    </style>
+</head>
+<body>
+<div class="container" id="app"></div>
+
+<script>
+    // ==================== CONTRASEÑA ADMIN ====================
+    const ADMIN_PASSWORD = "admin123";
+    
+    // ==================== DATOS POR DEFECTO ====================
+    const DEFAULT_MENU = [
+        { id: "1", name: "🍕 Pizza Margherita", price: 145, description: "Salsa de tomate, mozzarella fresca, albahaca.", image: "https://picsum.photos/id/106/400/300", video: "", available: true },
+        { id: "2", name: "🍔 Hamburguesa Clásica", price: 125, description: "Carne de res, lechuga, tomate, queso cheddar.", image: "https://picsum.photos/id/30/400/300", video: "https://sample-videos.com/video321/mp4/720/big_buck_bunny_720p_1mb.mp4", available: true },
+        { id: "3", name: "🥗 Ensalada Mediterránea", price: 95, description: "Espinacas, queso feta, aceitunas, pepino.", image: "https://picsum.photos/id/127/400/300", video: "", available: true },
+        { id: "4", name: "🍣 Roll de Salmón", price: 180, description: "Salmón fresco, aguacate, queso crema.", image: "https://picsum.photos/id/120/400/300", video: "", available: true },
+        { id: "5", name: "🍝 Pasta Carbonara", price: 155, description: "Espagueti, panceta, huevo, queso pecorino.", image: "https://picsum.photos/id/127/400/300", video: "https://www.w3schools.com/html/mov_bbb.mp4", available: true }
+    ];
+
+    // ==================== LOCALSTORAGE ====================
+    function loadMenu() {
+        const stored = localStorage.getItem("resto_menu_data");
+        if (stored) {
+            try { return JSON.parse(stored); } catch(e) { return [...DEFAULT_MENU]; }
+        } else {
+            localStorage.setItem("resto_menu_data", JSON.stringify(DEFAULT_MENU));
+            return [...DEFAULT_MENU];
+        }
+    }
+    function saveMenu(menu) { localStorage.setItem("resto_menu_data", JSON.stringify(menu)); }
+
+    let menuItems = loadMenu();
+    let isAdminMode = false;
+    let localIP = "Cargando...";
+    let serverUrl = "";
+
+    // ==================== OBTENER IP LOCAL (WebRTC) ====================
+    function getLocalIP() {
+        return new Promise((resolve) => {
+            const pc = new RTCPeerConnection({ iceServers: [] });
+            pc.createDataChannel('');
+            pc.createOffer().then(offer => pc.setLocalDescription(offer));
+            pc.onicecandidate = (ice) => {
+                if (!ice || !ice.candidate || !ice.candidate.candidate) return;
+                const ipRegex = /([0-9]{1,3}\.){3}[0-9]{1,3}/;
+                const match = ipRegex.exec(ice.candidate.candidate);
+                if (match && !match[0].startsWith("169.254")) {
+                    resolve(match[0]);
+                    pc.close();
+                }
+            };
+            setTimeout(() => {
+                resolve("192.168.1.100");
+                pc.close();
+            }, 1500);
+        });
+    }
+
+    // ==================== GENERAR URL PARA CLIENTES ====================
+    async function generateServerUrl() {
+        const ip = await getLocalIP();
+        localIP = ip;
+        const port = window.location.port;
+        
+        if (window.location.protocol === 'http:' && port) {
+            serverUrl = `${window.location.protocol}//${ip}:${port}`;
+        } else if (window.location.protocol === 'https:' && port) {
+            serverUrl = `${window.location.protocol}//${ip}:${port}`;
+        } else {
+            // Si es file://, sugerimos usar Live Server o Python
+            serverUrl = `http://${ip}:5500`;
+        }
+        return serverUrl;
+    }
+
+    // ==================== QR GENERATOR ====================
+    function generateQR(text) {
+        return `https://quickchart.io/qr?text=${encodeURIComponent(text)}&size=220&margin=2&ecLevel=H`;
+    }
+
+    // ==================== MODALES ====================
+    function showMediaModal(src, type) {
+        const modal = document.createElement("div");
+        modal.className = "modal-overlay";
+        if (type === "video") {
+            modal.innerHTML = `<video controls autoplay src="${escapeAttr(src)}" style="max-width:90vw; max-height:80vh; border-radius:1rem;"></video>`;
+        } else {
+            modal.innerHTML = `<img src="${escapeAttr(src)}" style="max-width:90vw; max-height:85vh; border-radius:1rem;">`;
+        }
+        document.body.appendChild(modal);
+        modal.addEventListener("click", () => modal.remove());
+        const video = modal.querySelector("video");
+        if (video) video.play().catch(e => {});
+    }
+
+    function showQRWithInstructions(url, ip) {
+        const qrImg = generateQR(url);
+        const modal = document.createElement("div");
+        modal.className = "modal-overlay";
+        modal.innerHTML = `
+            <div class="modal-box" style="max-width:500px;">
+                <h3>📱 Escanea para ver el menú</h3>
+                <img src="${qrImg}" style="width:200px; height:200px; margin:1rem auto; border-radius:1rem;">
+                <p style="background:#e8f0fe; padding:0.8rem; border-radius:0.8rem; margin:1rem 0; font-size:0.85rem;">
+                    <strong>🌐 URL para clientes:</strong><br>
+                    <code style="background:#1a2a2f; color:#7ee081; padding:0.3rem 0.6rem; border-radius:0.4rem; word-break:break-all;">${escapeHtml(url)}</code>
+                </p>
+                <p style="font-size:0.8rem; color:#666;">
+                    ✅ Requisito: Tu celular y esta computadora deben estar en la <strong>misma red WiFi</strong><br>
+                    🔄 Si no funciona, prueba cambiando el puerto a 8000, 3000 o 8080
+                </p>
+                <button id="closeModalBtn" class="btn-outline">Cerrar</button>
+            </div>
+        `;
+        document.body.appendChild(modal);
+        modal.addEventListener("click", (e) => { if (e.target === modal || e.target.id === "closeModalBtn") modal.remove(); });
+    }
+
+    // ==================== LOGIN ADMIN ====================
+    function renderLogin() {
+        const app = document.getElementById("app");
+        app.innerHTML = `
+            <div class="login-container">
+                <h2>🔐 Panel Administrador</h2>
+                <p>Ingresa la contraseña para gestionar el menú</p>
+                <input type="password" id="adminPass" placeholder="Contraseña" autocomplete="off">
+                <button id="loginBtn" style="margin-top:1rem; width:100%;">Ingresar</button>
+                <hr style="margin:1.5rem 0;">
+                <button id="clientBtn" class="btn-outline" style="width:100%;">🍽️ Ver Menú Cliente</button>
+            </div>
+        `;
+        document.getElementById("loginBtn")?.addEventListener("click", () => {
+            if (document.getElementById("adminPass").value === ADMIN_PASSWORD) {
+                isAdminMode = true;
+                renderApp();
+            } else { alert("Contraseña incorrecta"); }
+        });
+        document.getElementById("clientBtn")?.addEventListener("click", () => {
+            isAdminMode = false;
+            renderApp();
+        });
+    }
+
+    // ==================== ADMIN SCREEN ====================
+    function renderAdmin() {
+        const available = menuItems.filter(i => i.available);
+        const unavailable = menuItems.filter(i => !i.available);
+        const app = document.getElementById("app");
+        app.innerHTML = `
+            <div class="screen">
+                <div class="header">
+                    <h1>🛠️ ADMINISTRADOR</h1>
+                    <button id="logoutBtn" class="btn-danger">Cerrar sesión</button>
+                </div>
+                <div class="form-card">
+                    <h2>➕ Nuevo Plato</h2>
+                    <input type="text" id="newName" placeholder="Nombre">
+                    <input type="number" id="newPrice" placeholder="Precio">
+                    <textarea id="newDesc" rows="2" placeholder="Descripción"></textarea>
+                    <input type="text" id="newImage" placeholder="URL imagen">
+                    <input type="text" id="newVideo" placeholder="URL video (opcional)">
+                    <button id="addBtn">Añadir</button>
+                </div>
+                <div style="padding:0 1.5rem;">
+                    <h2>✅ Disponibles</h2>
+                    <div class="products-grid" id="availableGrid"></div>
+                    <h2 style="margin-top:2rem;">⛔ Ocultos</h2>
+                    <div class="products-grid" id="unavailableGrid"></div>
+                </div>
+                <footer>📀 Datos guardados localmente</footer>
+            </div>
+        `;
+
+        function renderCards(items, containerId) {
+            const container = document.getElementById(containerId);
+            if (!container) return;
+            container.innerHTML = "";
+            if (items.length === 0) { container.innerHTML = "<div style='padding:1rem;'>Sin productos</div>"; return; }
+            items.forEach(item => {
+                const card = document.createElement("div");
+                card.className = "product-card";
+                card.innerHTML = `
+                    <img class="product-img" src="${escapeAttr(item.image || 'https://picsum.photos/id/20/400/300')}" onerror="this.src='https://picsum.photos/id/20/400/300'">
+                    <div class="product-info">
+                        <div class="product-title">${escapeHtml(item.name)}</div>
+                        <div class="product-price">$${item.price}</div>
+                        <div class="product-desc">${escapeHtml(item.description)}</div>
+                        <div class="admin-actions">
+                            <button class="toggleBtn" data-id="${item.id}">${item.available ? 'Ocultar' : 'Mostrar'}</button>
+                            <button class="editBtn" data-id="${item.id}">Editar</button>
+                            <button class="deleteBtn btn-danger" data-id="${item.id}">Eliminar</button>
+                        </div>
+                    </div>
+                `;
+                container.appendChild(card);
+            });
+        }
+        renderCards(available, "availableGrid");
+        renderCards(unavailable, "unavailableGrid");
+
+        document.getElementById("addBtn")?.addEventListener("click", () => {
+            const name = document.getElementById("newName").value.trim();
+            const price = parseFloat(document.getElementById("newPrice").value);
+            if (!name || isNaN(price)) { alert("Nombre y precio válidos"); return; }
+            menuItems.push({
+                id: Date.now().toString(),
+                name, price,
+                description: document.getElementById("newDesc").value.trim() || "Delicioso platillo",
+                image: document.getElementById("newImage").value.trim() || "https://picsum.photos/id/145/400/300",
+                video: document.getElementById("newVideo").value.trim() || "",
+                available: true
+            });
+            saveMenu(menuItems);
+            renderAdmin();
+        });
+
+        document.querySelectorAll(".toggleBtn").forEach(btn => {
+            btn.addEventListener("click", () => {
+                const item = menuItems.find(i => i.id === btn.dataset.id);
+                if (item) { item.available = !item.available; saveMenu(menuItems); renderAdmin(); }
+            });
+        });
+        document.querySelectorAll(".editBtn").forEach(btn => {
+            btn.addEventListener("click", () => {
+                const item = menuItems.find(i => i.id === btn.dataset.id);
+                if (item) {
+                    item.name = prompt("Nuevo nombre:", item.name) || item.name;
+                    item.price = parseFloat(prompt("Nuevo precio:", item.price)) || item.price;
+                    item.description = prompt("Descripción:", item.description) || item.description;
+                    item.image = prompt("URL imagen:", item.image) || item.image;
+                    item.video = prompt("URL video:", item.video) || "";
+                    saveMenu(menuItems);
+                    renderAdmin();
+                }
+            });
+        });
+        document.querySelectorAll(".deleteBtn").forEach(btn => {
+            btn.addEventListener("click", () => {
+                if (confirm("¿Eliminar?")) {
+                    menuItems = menuItems.filter(i => i.id !== btn.dataset.id);
+                    saveMenu(menuItems);
+                    renderAdmin();
+                }
+            });
+        });
+        document.getElementById("logoutBtn")?.addEventListener("click", () => { isAdminMode = false; renderApp(); });
+    }
+
+    // ==================== CLIENTE SCREEN (con QR para todos) ====================
+    async function renderClient() {
+        const available = menuItems.filter(i => i.available);
+        const url = await generateServerUrl();
+        const app = document.getElementById("app");
+        
+        app.innerHTML = `
+            <div class="screen">
+                <div class="header" style="background:#2c4c3b;">
+                    <h1>🍽️ ${escapeHtml("RestoMenu · Carta Digital")}</h1>
+                    <button id="qrBtn" style="background:#e07a5f;">📱 QR para Clientes</button>
+                </div>
+                <div class="info-card">
+                    <strong>🌐 ¡Comparte el menú con todos tus clientes!</strong><br>
+                    Escanea el código QR desde cualquier celular (misma red WiFi).<br>
+                    <span style="font-size:0.8rem;">Tu IP actual: <strong class="ip-badge" style="font-size:0.9rem; padding:0.2rem 0.6rem;">${escapeHtml(localIP)}</strong></span>
+                    ${!window.location.port ? `
+                        <div style="margin-top:0.8rem; background:#fff3e0; padding:0.6rem; border-radius:0.6rem;">
+                            ⚠️ <strong>Modo archivo local detectado</strong><br>
+                            Para que el QR funcione con múltiples clientes, necesitas un servidor:<br>
+                            <code style="background:#1a2a2f; color:#7ee081; padding:0.2rem 0.5rem;">python -m http.server 8000</code><br>
+                            Luego visita: <strong>http://${localIP}:8000</strong>
+                        </div>
+                    ` : ''}
+                </div>
+                <div class="products-grid" id="clientGrid"></div>
+                <footer>✅ Los clientes pueden escanear el QR y ver el menú en tiempo real</footer>
+            </div>
+        `;
+
+        const grid = document.getElementById("clientGrid");
+        if (available.length === 0) {
+            grid.innerHTML = "<div style='padding:2rem; text-align:center;'>No hay platos disponibles</div>";
+        } else {
+            available.forEach(item => {
+                const card = document.createElement("div");
+                card.className = "product-card";
+                const hasVideo = item.video && item.video.trim();
+                if (hasVideo) {
+                    card.innerHTML = `
+                        <div class="video-placeholder" data-src="${escapeAttr(item.video)}" data-type="video">
+                            <span>🎬</span><span>Ver video HD</span>
+                        </div>
+                        <div class="product-info">
+                            <div class="product-title">${escapeHtml(item.name)}</div>
+                            <div class="product-price">$${item.price}</div>
+                            <div class="product-desc">${escapeHtml(item.description)}</div>
+                        </div>
+                    `;
+                } else {
+                    const imgSrc = item.image || "https://picsum.photos/id/104/400/300";
+                    card.innerHTML = `
+                        <img class="product-img" src="${escapeAttr(imgSrc)}" data-src="${escapeAttr(imgSrc)}" data-type="image">
+                        <div class="product-info">
+                            <div class="product-title">${escapeHtml(item.name)}</div>
+                            <div class="product-price">$${item.price}</div>
+                            <div class="product-desc">${escapeHtml(item.description)}</div>
+                        </div>
+                    `;
+                }
+                grid.appendChild(card);
+            });
+            grid.querySelectorAll(".product-img, .video-placeholder").forEach(el => {
+                el.addEventListener("click", (e) => {
+                    const src = el.dataset.src;
+                    const type = el.dataset.type || (el.classList.contains("video-placeholder") ? "video" : "image");
+                    if (src) showMediaModal(src, type);
+                });
+            });
+        }
+        document.getElementById("qrBtn")?.addEventListener("click", () => showQRWithInstructions(url, localIP));
+    }
+
+    async function renderApp() {
+        if (isAdminMode) renderAdmin();
+        else await renderClient();
+    }
+
+    function addFloatingAdmin() {
+        if (document.getElementById("floatAdmin")) return;
+        const btn = document.createElement("button");
+        btn.id = "floatAdmin";
+        btn.innerHTML = "👑 Admin";
+        btn.style.position = "fixed";
+        btn.style.bottom = "20px";
+        btn.style.right = "20px";
+        btn.style.backgroundColor = "#1a2a2f";
+        btn.style.padding = "10px 20px";
+        btn.style.borderRadius = "50px";
+        btn.style.zIndex = "999";
+        btn.style.cursor = "pointer";
+        btn.style.border = "none";
+        btn.style.boxShadow = "0 4px 12px rgba(0,0,0,0.2)";
+        btn.onclick = () => renderLogin();
+        document.body.appendChild(btn);
+    }
+
+    function escapeHtml(str) { if (!str) return ""; return str.replace(/[&<>]/g, m => m === '&' ? '&amp;' : m === '<' ? '&lt;' : '&gt;'); }
+    function escapeAttr(str) { if (!str) return ""; return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+
+    async function init() {
+        menuItems = loadMenu();
+        await getLocalIP();
+        isAdminMode = false;
+        await renderApp();
+        addFloatingAdmin();
+    }
+    init();
+</script>
+</body>
+</html>
